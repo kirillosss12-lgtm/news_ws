@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Лента новостей (WebSocket)</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 700px; margin: 30px auto; padding: 0 15px; background: #f4f6f8; }
+        .status { padding: 8px 12px; border-radius: 5px; font-weight: bold; margin-bottom: 16px; display: inline-block; }
+        .online { background: #d4edda; color: #155724; }
+        .offline { background: #f8d7da; color: #721c24; }
+        .news-card { background: #fff; padding: 15px; border-radius: 6px; margin-bottom: 12px; box-shadow: 0 1px 4px rgba(0,0,0,0.1); }
+        .news-card h3 { margin: 0 0 8px; color: #163E6C; }
+        .news-card p { margin: 0; color: #333; }
+    </style>
+</head>
+<body>
+    <h1>Новостная лента в реальном времени</h1>
+    <div id="status" class="status offline">Отключено</div>
+    <div id="news-list"></div>
+
+    <script>
+        const statusEl = document.getElementById('status');
+        const newsList = document.getElementById('news-list');
+        const socket = new WebSocket(`ws://${window.location.host}/ws`);
+
+        let pingInterval;
+
+        socket.onopen = () => {
+            statusEl.textContent = 'Подключено (WebSocket активен)';
+            statusEl.className = 'status online';
+
+            // Периодическая проверка соединения (каждые 10 секунд)
+            pingInterval = setInterval(() => {
+                if (socket.readyState === WebSocket.OPEN) {
+                    socket.send('ping');
+                    fetch('/ping'); // безопасный GET-запрос проверки связи
+                }
+            }, 10000);
+        };
+
+        socket.onmessage = (event) => {
+            if (event.data === 'pong') return; // ответ на проверку связи
+
+            const data = JSON.parse(event.data);
+            const card = document.createElement('div');
+            card.className = 'news-card';
+            card.innerHTML = `<h3>${data.title}</h3><p>${data.text}</p>`;
+            newsList.prepend(card);
+        };
+
+        socket.onclose = () => {
+            statusEl.textContent = 'Соединение закрыто';
+            statusEl.className = 'status offline';
+            clearInterval(pingInterval);
+        };
+    </script>
+</body>
+</html>
